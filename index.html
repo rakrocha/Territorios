@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Territórios da Congregação</title>
+  <style>
+    :root{--navy:#14253d;--blue:#2563eb;--muted:#64748b;--line:#e2e8f0;--bg:#f5f7fb}
+    *{box-sizing:border-box} body{margin:0;font:14px Inter,system-ui,Arial,sans-serif;color:#172033;background:var(--bg)}
+    header{height:64px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px}
+    header strong{font-size:17px} header span{font-size:12px;color:#cbd5e1}
+    .app{display:grid;grid-template-columns:290px minmax(0,1fr);height:calc(100vh - 64px);min-height:540px}
+    aside{background:#fff;border-right:1px solid var(--line);padding:18px;overflow:auto}
+    #map{height:100%;width:100%;background:#e5e7eb}
+    h2{font-size:15px;margin:0 0 12px} h3{font-size:13px;margin:20px 0 10px}
+    .hint{color:var(--muted);font-size:12px;line-height:1.45}
+    .field{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+    label{font-size:12px;font-weight:650;color:#475569}
+    input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;font:inherit;color:#172033}
+    input[type=color]{height:40px;padding:4px}
+    button{border:0;border-radius:9px;padding:10px 12px;font:600 13px inherit;cursor:pointer}
+    button.primary{background:var(--blue);color:white} button.secondary{background:#eaf0f8;color:#1e293b}
+    button.danger{background:#fee2e2;color:#991b1b} button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;gap:8px}.row>*{flex:1}
+    .toolbar{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+    .status{padding:10px;border-radius:9px;background:#eff6ff;color:#1d4ed8;font-size:12px;line-height:1.4;margin:12px 0}
+    .territory{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:flex;gap:9px;align-items:center;cursor:pointer}
+    .swatch{width:13px;height:13px;border-radius:4px;flex:none;border:1px solid #0002}
+    .territory .meta{flex:1;min-width:0}.territory b{display:block;font-size:13px}.territory small{color:var(--muted)}
+    .territory{display:block;cursor:default}
+    .territory-head{display:flex;align-items:center;gap:8px}
+    .territory-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+    .territory-actions button,.quad-actions button{font-size:11px;padding:7px 8px}
+    .quad-list{border-top:1px solid var(--line);margin-top:10px;padding-top:7px}
+    .quad-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 2px;border-bottom:1px solid #f1f5f9}
+    .quad-item:last-child{border-bottom:0}
+    .quad-name{font-size:12px;font-weight:650;cursor:pointer;flex:1}
+    .quad-actions{display:flex;gap:4px;flex-wrap:wrap}
+    .territory-actions .primary{background:var(--blue);color:white}
+    .pill{font-size:10px;background:#f1f5f9;padding:3px 6px;border-radius:20px}
+    .map-tools{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:7px;background:white;padding:7px;border-radius:12px;box-shadow:0 3px 16px #0f172a22}
+    .map-wrap{position:relative;min-width:0}
+    .loading-overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.30);backdrop-filter:blur(2px)}
+    .loading-card{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:220px;max-width:calc(100% - 32px);padding:24px 28px;border-radius:16px;background:#fff;box-shadow:0 12px 40px #0f172a44;text-align:center}
+    .loading-spinner{width:48px;height:48px;border:5px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:territory-spin .8s linear infinite}
+    @keyframes territory-spin{to{transform:rotate(360deg)}}
+    .loading-title{font-weight:750;font-size:15px;color:#172033}
+    .loading-message{font-size:12px;color:#64748b;line-height:1.45}
+    .map-tools button{padding:9px 11px}
+    .search{position:absolute;z-index:5;top:14px;left:14px;width:min(300px,calc(100% - 28px));box-shadow:0 3px 16px #0f172a22}
+    .empty{color:#94a3b8;text-align:center;padding:18px 8px;font-size:12px}
+    .footer-note{font-size:11px;color:#94a3b8;margin-top:18px;line-height:1.4}
+    @media(max-width:760px){
+      header{height:56px;padding:0 13px}.app{height:calc(100vh - 56px);grid-template-columns:1fr;grid-template-rows:44% 56%}
+      .map-wrap{grid-row:1} aside{grid-row:2;border-right:0;border-top:1px solid var(--line);padding:13px}
+      .map-tools{top:auto;bottom:12px;left:50%;width:max-content;max-width:calc(100% - 20px);transform:translateX(-50%)}
+      .search{top:10px;left:10px;width:min(260px,calc(100% - 20px))}
+    }
+  .territory-name-label{
+  display:inline-block;
+  white-space:nowrap;
+  padding:2px 5px;
+  border-radius:4px;
+  background:rgba(255,255,255,.68);
+  box-sizing:border-box;
+  text-shadow:0 1px 1px rgba(255,255,255,.85);
+  line-height:1.15;
+}
+
+/* Interface compacta: o mapa fica em primeiro plano. */
+.app>aside{width:250px;min-width:250px;max-width:250px;padding:12px;gap:8px;transition:width .2s,min-width .2s,padding .2s;overflow-y:auto}
+.app>aside.compact{width:48px;min-width:48px;max-width:48px;padding:8px;overflow:hidden}
+.app>aside.compact>*:not(#sidebarToggle){display:none!important}
+#sidebarToggle{position:sticky;top:0;z-index:5;width:32px;height:32px;padding:0;font-size:18px;align-self:flex-start}
+.map-context-menu{position:absolute;z-index:5000;display:none;min-width:190px;padding:7px;background:#fff;border:1px solid #d5dce5;border-radius:12px;box-shadow:0 8px 28px rgba(15,23,42,.22)}
+.map-context-menu button{display:flex;width:100%;align-items:center;gap:9px;text-align:left;margin:2px 0;padding:10px;border:0;border-radius:8px;background:#fff;color:#1f2937;cursor:pointer}
+.map-context-menu button:hover{background:#eef4fb}
+.map-context-menu button.danger{color:#b42318}
+.map-context-menu .menu-title{font-size:11px;color:#64748b;padding:4px 9px 6px}
+
+
+    .simple-panel{background:#fff;border-right:1px solid var(--line);padding:12px;overflow:auto}
+    .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+    .side-actions button{padding:11px 8px;font-size:12px}
+    .territory{display:block;border:1px solid var(--line);border-radius:9px;padding:0;margin:7px 0;background:#fff;overflow:hidden}
+    .territory summary{list-style:none;display:flex;align-items:center;gap:8px;padding:11px;cursor:pointer}
+    .territory summary::-webkit-details-marker{display:none}
+    .territory .meta{flex:1;min-width:0}.territory b{display:block;font-size:13px}.territory small{color:var(--muted);font-size:11px}
+    .territory-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px;margin:0}
+    .territory-actions button{font-size:11px;padding:7px 8px}
+    .territory-actions label{display:flex;align-items:center;gap:5px;font-size:11px}
+    .territory-actions input[type=color]{width:30px;height:27px;padding:2px}
+    .territory .territory-hint{display:none}
+    @media(max-width:760px){.app{grid-template-columns:220px 1fr}.simple-panel{padding:8px}}
+
+
+.territory-name{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+.territory-expand{width:34px;height:34px;flex:none;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#64748b;border-radius:50%;cursor:pointer}
+.territory-expand:before{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
+.territory[open] .territory-expand:before{transform:translateY(2px) rotate(225deg)}
+.territory-expand:hover{background:#f1f5f9;color:#1d4ed8}
+.territory-expand:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+@media(max-width:700px){
+ html,body{height:100%;min-height:100%;overflow:hidden}
+ header{display:none}
+ .app{display:flex;flex-direction:column;width:100%;height:100dvh;min-height:0;overflow:hidden}
+ .map-wrap{order:1;position:relative;inset:auto;display:block;flex:0 0 60%;width:100%;height:60%;min-height:0;overflow:hidden}
+ #map{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+ .app>aside.simple-panel{order:2;position:relative;z-index:2;top:auto;left:auto;right:auto;width:100%;min-width:0;max-width:none;height:40%;max-height:40%;flex:1 1 40%;min-height:0;border:0;border-top:1px solid #d8dee8;border-radius:0;padding:9px 12px;box-shadow:0 -3px 14px rgba(15,23,42,.10);background:#fff;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+ .side-actions{position:sticky;top:-9px;z-index:3;gap:8px;margin:-9px -12px 8px;padding:9px 12px;background:#fff}
+ .side-actions button{padding:10px 8px}
+ .territory{margin:5px 0}
+ .territory summary{padding:9px}
+ .territory-actions{padding:0 8px 8px}
+ .map-tools{top:auto;bottom:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);overflow-x:auto;white-space:nowrap;gap:4px;padding:5px}
+ .map-tools button{padding:8px;font-size:11px}
+ .search{top:8px;left:8px;right:8px;width:calc(100% - 16px);z-index:8}
+ .map-context-menu{position:fixed;z-index:10000;min-width:190px}
+}
+
+</style>
+</head>
+<body>
+<header>
+  <strong>🗺️ Territórios da Congregação</strong>
+  <span>Protótipo inicial · Limeira, SP</span>
+</header>
+<div class="app">
+  <aside id="sidePanel" class="simple-panel">
+    <button id="sidebarToggle" class="secondary" style="display:none" aria-hidden="true">☰</button>
+    <div class="side-actions">
+      <button class="primary" id="addTerritoryMain">＋ Território</button>
+      <button class="secondary" id="addBlockMain">＋ Quadra</button>
+    </div>
+    <div id="territories"><div class="empty">Nenhum território cadastrado.</div></div>
+
+    <div id="legacyControls" style="display:none" aria-hidden="true">
+      <h2>Mapa de territórios</h2>
+      <p class="hint">Crie territórios com cores diferentes. Na lista, use o seletor de cor de cada território e os controles para editar quadras, ajustar contornos ou adicionar novas.</p>
+      <div class="field">
+        <label for="mode">O que deseja desenhar?</label>
+        <select id="mode"><option value="territory">Novo território</option><option value="block">Nova quadra</option></select>
+      </div>
+      <div class="field"><label for="name">Nome / identificação</label><input id="name" placeholder="Ex.: Território 01"></div>
+      <div class="field" id="parentWrap" style="display:none"><label for="parent">Território da quadra</label><select id="parent"></select></div>
+      <div class="field"><label for="color">Cor do território</label><input id="color" type="color" value="#2878d0"></div>
+      <div class="toolbar"><button class="primary" id="startDraw">＋ Começar desenho</button><button class="secondary" id="finishDraw" disabled>Concluir</button></div>
+      <div class="toolbar"><button class="secondary" id="undo" disabled>↶ Desfazer ponto</button><button class="danger" id="cancel" disabled>Cancelar</button></div>
+      <div id="drawingShortcuts" style="display:none">Enter = concluir · Esc = cancelar</div>
+      <div class="status" id="status"></div>
+      <div class="row"><button class="secondary" id="export">Exportar dados</button><button class="secondary" id="importBtn">Importar dados</button><input id="importFile" type="file" accept="application/json" hidden></div>
+    </div>
+  </aside>
+  <main class="map-wrap">
+    <input class="search" id="search" placeholder="Pesquisar endereço ou bairro em Limeira…">
+    <div class="map-tools">
+      <button class="secondary" id="satellite">Satélite</button>
+      <button class="secondary" id="streets">Ruas</button>
+      <button class="secondary" id="fit">Ver tudo</button>
+      <button class="secondary" id="locate">Minha localização</button>
+    </div>
+    <div id="map"></div>
+    <div id="mapContextMenu" class="map-context-menu">
+      <div class="menu-title" id="contextMenuTitle">Ações do mapa</div>
+      <button id="contextAddTerritory">＋ Adicionar território</button>
+      <button id="contextAddBlock">▦ Adicionar quadra</button>
+      <button id="contextRenameBlock">✎ Alterar número</button>
+      <button id="contextDeleteBlock" class="danger">⌫ Excluir quadra</button>
+    </div>
+    <div id="loadingOverlay" class="loading-overlay" aria-live="polite" aria-hidden="true">
+      <div class="loading-card">
+        <div class="loading-spinner" role="status" aria-label="Carregando"></div>
+        <div class="loading-title">Identificando quadras</div>
+        <div class="loading-message" id="loadingMessage">Consultando as ruas do mapa. Isso pode levar alguns instantes…</div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+<script>
+let map, geocoder, drawing=false, points=[], previewLine=null, previewMarkers=[], shapes=[], blockPolygonById=new Map(), editingBlockIds=new Set(), topologySyncing=false, userLocationMarker=null, userLocationCircle=null, userLocationWatchId=null, hoverVertexMarker=null, hoverVertexTarget=null, territoryLabelMarkers=[], quadraLabelMarkers=[], activeBlockNameEditor=null, territoryPolygonById=new Map(), activeGeometryIds=new Set(), geometryUndoStack=[], geometryGestureSnapshot=null, geometryGestureDirty=false, restoringGeometry=false, selectedTerritoryId=null, selectedBlockId=null, contextTarget=null;
+let lastSidebarTerritoryClickId=null;
+let data = JSON.parse(localStorage.getItem("territoriosCongregacao") || '{"territories":[]}');
+const $ = id => document.getElementById(id);
+const palette = ["#2878d0","#169b62","#9b59b6","#e28b27","#d94b62","#168c91","#7856c5","#8a9b28"];
+function save(){localStorage.setItem("territoriosCongregacao",JSON.stringify(data));}
+function colorFor(i){return palette[i%palette.length]}
+function initMap(){
+  map = new google.maps.Map($("map"),{
+    center:{lat:-22.5648,lng:-47.4017}, zoom:14, mapTypeId:"roadmap",
+    mapTypeControl:false, streetViewControl:false, fullscreenControl:true,
+    clickableIcons:false
+  });
+  geocoder = new google.maps.Geocoder();
+  const touchProjectionOverlay=new google.maps.OverlayView();
+  touchProjectionOverlay.onAdd=function(){};
+  touchProjectionOverlay.draw=function(){};
+  touchProjectionOverlay.onRemove=function(){};
+  touchProjectionOverlay.setMap(map);
+  let longPressTimer=null,touchStartPoint=null;
+  const mapElement=$("map");
+  mapElement.addEventListener("touchstart",event=>{
+    if(event.touches.length!==1)return;
+    const touch=event.touches[0];touchStartPoint={x:touch.clientX,y:touch.clientY};
+    clearTimeout(longPressTimer);
+    longPressTimer=setTimeout(()=>{
+      if(!touchStartPoint)return;
+      const rect=mapElement.getBoundingClientRect(),projection=touchProjectionOverlay.getProjection();
+      if(!projection)return;
+      const ll=projection.fromContainerPixelToLatLng(new google.maps.Point(touchStartPoint.x-rect.left,touchStartPoint.y-rect.top));
+      if(ll){openContextMenuAtLocation(ll,touchStartPoint.x,touchStartPoint.y);if(navigator.vibrate)navigator.vibrate(25);}
+    },550);
+  },{passive:true});
+  mapElement.addEventListener("touchmove",event=>{
+    if(!touchStartPoint||!event.touches.length)return;
+    const t=event.touches[0];
+    if(Math.hypot(t.clientX-touchStartPoint.x,t.clientY-touchStartPoint.y)>12){clearTimeout(longPressTimer);touchStartPoint=null;}
+  },{passive:true});
+  mapElement.addEventListener("touchend",()=>{clearTimeout(longPressTimer);touchStartPoint=null;},{passive:true});
+  mapElement.addEventListener("contextmenu",event=>{
+    event.preventDefault();
+    const rect=mapElement.getBoundingClientRect(),projection=touchProjectionOverlay.getProjection();
+    if(!projection)return;
+    const ll=projection.fromContainerPixelToLatLng(new google.maps.Point(event.clientX-rect.left,event.clientY-rect.top));
+    if(ll)openContextMenuAtLocation(ll,event.clientX,event.clientY);
+  });
+  document.addEventListener("keydown",handleGeometryUndoShortcut);
+  map.addListener("mouseup",finishGeometryGesture);
+  map.addListener("click",e=>{
+    if(drawing){addPoint(e.latLng);return;}
+    deactivateGeometryEditing();
+    selectedTerritoryId=null;selectedBlockId=null;
+    showMapContextMenu(e.domEvent?.clientX||120,e.domEvent?.clientY||120,"blank");
+  });
+  map.addListener("rightclick",e=>{
+    if(drawing)return;
+    contextTarget={type:"blank",latLng:e.latLng};
+    showMapContextMenu(e.domEvent?.clientX||120,e.domEvent?.clientY||120,"blank");
+  });
+  map.addListener("mousemove",e=>{if(drawing && $("mode").value==="block") updateHoveredVertex(e.latLng);});
+  map.addListener("mouseout",()=>hideHoveredVertex());
+  map.addListener("zoom_changed",updateTerritoryLabelSizes);
+  renderAll(); renderList(); updateParentOptions();
+  window.addEventListener("resize",()=>google.maps.event.trigger(map,"resize"));
+  window.addEventListener("orientationchange",()=>setTimeout(()=>google.maps.event.trigger(map,"resize"),250));
+  $("search").addEventListener("keydown",e=>{
+    if(e.key==="Enter"){geocoder.geocode({address:e.target.value+", Limeira, SP, Brasil"},(r,s)=>{
+      if(s==="OK"&&r[0]){map.setCenter(r[0].geometry.location);map.setZoom(17)}
+      else alert("Endereço não encontrado. Tente informar rua e bairro.");
+    })}
+  });
+  $("satellite").onclick=()=>map.setMapTypeId("satellite");
+  $("streets").onclick=()=>map.setMapTypeId("roadmap");
+  $("fit").onclick=fitAll;
+  $("locate").onclick=startCurrentLocation;
+  $("addTerritoryMain").onclick=()=>startContextTerritory();
+  $("addBlockMain").onclick=()=>{
+    let t=data.territories.find(x=>x.id===selectedTerritoryId);
+    if(!t && data.territories.length===1)t=data.territories[0];
+    if(!t && data.territories.length>1){
+      const choice=prompt("Digite o número do território:\n"+data.territories.map((x,i)=>`${i+1} - ${x.name}`).join("\n"));
+      if(choice===null)return;
+      const n=Number(choice);if(!Number.isInteger(n)||n<1||n>data.territories.length){alert("Território inválido.");return}
+      t=data.territories[n-1];
+    }
+    if(!t){alert("Adicione primeiro um território.");return}
+    selectedTerritoryId=t.id;beginAddBlock(t);
+  };
+  $("sidebarToggle").onclick=()=>{
+    const panel=$("sidePanel");panel.classList.toggle("compact");
+    $("sidebarToggle").textContent=panel.classList.contains("compact")?"☰":"×";
+    $("sidebarToggle").title=panel.classList.contains("compact")?"Abrir ferramentas":"Recolher ferramentas";
+  };
+  $("contextAddTerritory").onclick=startContextTerritory;
+  $("contextAddBlock").onclick=startContextBlock;
+  $("contextRenameBlock").onclick=renameContextBlock;
+  $("contextDeleteBlock").onclick=deleteContextBlock;
+  map.addListener("dragstart",hideMapContextMenu);
+  document.addEventListener("click",e=>{
+    if(!e.target.closest("#mapContextMenu")&&!e.target.closest("#map"))hideMapContextMenu();
+  });
+}
+function openContextMenuAtLocation(latLng,clientX,clientY){
+  if(drawing)return;
+  const point=turf.point([latLng.lng(),latLng.lat()]);
+  let foundBlock=null,foundTerritory=null;
+  for(const t of data.territories){
+    for(const b of t.blocks||[]){
+      try{const c=b.paths.map(p=>[p.lng,p.lat]);if(c.length>=3){c.push(c[0]);if(turf.booleanPointInPolygon(point,turf.polygon([c]))){foundBlock={territory:t,block:b};break;}}}catch(error){}
+    }
+    if(foundBlock)break;
+    try{const c=t.paths.map(p=>[p.lng,p.lat]);if(c.length>=3){c.push(c[0]);if(turf.booleanPointInPolygon(point,turf.polygon([c])))foundTerritory=t;}}catch(error){}
+  }
+  if(foundBlock){
+    selectedTerritoryId=foundBlock.territory.id;selectedBlockId=foundBlock.block.id;
+    contextTarget={type:"block",territoryId:selectedTerritoryId,blockId:selectedBlockId,latLng};
+    showMapContextMenu(clientX,clientY,"block");
+  }else if(foundTerritory){
+    selectedTerritoryId=foundTerritory.id;selectedBlockId=null;
+    contextTarget={type:"territory",territoryId:foundTerritory.id,latLng};
+    showMapContextMenu(clientX,clientY,"territory");
+  }else{
+    selectedTerritoryId=null;selectedBlockId=null;contextTarget={type:"blank",latLng};
+    showMapContextMenu(clientX,clientY,"blank");
+  }
+}
+function showMapContextMenu(x,y,type){
+  const menu=$("mapContextMenu");if(!menu)return;
+  $("contextAddTerritory").style.display=type==="blank"?"flex":"none";
+  $("contextAddBlock").style.display=(type==="territory"||type==="block")?"flex":"none";
+  $("contextRenameBlock").style.display=type==="block"?"flex":"none";
+  $("contextDeleteBlock").style.display=type==="block"?"flex":"none";
+  $("contextMenuTitle").textContent=type==="block"?"Quadra selecionada":type==="territory"?"Território selecionado":"Mapa";
+  const rect=$("map").getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(x-rect.left,rect.width-205))+"px";
+  menu.style.top=Math.max(8,Math.min(y-rect.top,rect.height-150))+"px";
+  menu.style.display="block";
+}
+function hideMapContextMenu(){const menu=$("mapContextMenu");if(menu)menu.style.display="none";}
+function startContextTerritory(){
+  const name=prompt("Nome do novo território:");
+  if(!name||!name.trim())return;
+  $("mode").value="territory";updateParentOptions();
+  $("name").value=name.trim();$("color").value=colorFor(data.territories.length);
+  hideMapContextMenu();$("startDraw").click();
+}
+function startContextBlock(){
+  const t=data.territories.find(x=>x.id===selectedTerritoryId);
+  if(!t){alert("Selecione primeiro um território no mapa.");return;}
+  const name=prompt("Número ou identificação da nova quadra:");
+  if(!name||!name.trim())return;
+  $("mode").value="block";updateParentOptions();$("parent").value=t.id;
+  $("name").value=name.trim();hideMapContextMenu();$("startDraw").click();
+}
+function renameContextBlock(){
+  const t=data.territories.find(x=>x.id===selectedTerritoryId);
+  const b=t?.blocks.find(x=>x.id===selectedBlockId);
+  if(!t||!b)return;
+  const value=prompt(`Novo número da quadra ${b.name}:`,b.name);
+  if(value===null||!value.trim())return;
+  b.name=value.trim();
+  save();hideMapContextMenu();renderAll();renderList();
+}
+function deleteContextBlock(){
+  const t=data.territories.find(x=>x.id===selectedTerritoryId);
+  const b=t?.blocks.find(x=>x.id===selectedBlockId);
+  if(!t||!b)return;
+  if(!confirm(`Excluir a quadra ${b.name} do território "${t.name}"?`))return;
+  t.blocks=t.blocks.filter(x=>x.id!==b.id);selectedBlockId=null;
+  save();hideMapContextMenu();renderAll();renderList();
+}
+function setStatus(t){$("status").textContent=t}
+function updateParentOptions(){
+  const p=$("parent");p.innerHTML="";
+  data.territories.forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=t.name;p.appendChild(o)});
+  $("parentWrap").style.display=$("mode").value==="block"?"flex":"none";
+  $("color").disabled=$("mode").value==="block";
+  if($("mode").value==="block" && data.territories.length===0)setStatus("Cadastre primeiro um território para adicionar quadras.");
+}
+$("mode").onchange=updateParentOptions;
+$("startDraw").onclick=()=>{
+  if($("mode").value==="block"&&data.territories.length===0){alert("Cadastre um território antes de desenhar quadras.");return}
+  const name=$("name").value.trim();
+  if(!name){alert("Informe um nome ou número antes de começar.");$("name").focus();return}
+  if($("mode").value==="block"&&!$("parent").value){alert("Selecione o território da quadra.");return}
+  clearDrawing();hideHoveredVertex();drawing=true;
+  $("startDraw").disabled=true;$("finishDraw").disabled=false;$("undo").disabled=false;$("cancel").disabled=false;
+  $("drawingShortcuts").style.display="block";
+  setStatus($("mode").value==="block" ? "Desenho ativo: clique nos vértices da quadra. Pressione Enter para concluir ou Esc para cancelar. Passe o mouse sobre um vértice existente para reutilizá-lo." : "Desenho ativo: clique nos cantos do território. Pressione Enter para concluir ou Esc para cancelar.");
+};
+function updateHoveredVertex(ll){
+  const parentId=$("parent").value;
+  const candidate=findNearestExistingBlockVertex(ll,parentId);
+  if(!candidate){
+    hideHoveredVertex();
+    return;
+  }
+  const same = hoverVertexTarget &&
+    Math.abs(hoverVertexTarget.lat-candidate.lat)<1e-10 &&
+    Math.abs(hoverVertexTarget.lng-candidate.lng)<1e-10;
+  if(same && hoverVertexMarker && hoverVertexMarker.getMap()) return;
+
+  hoverVertexTarget={lat:candidate.lat,lng:candidate.lng};
+  if(!hoverVertexMarker){
+    hoverVertexMarker=new google.maps.Marker({
+      map, position:hoverVertexTarget, clickable:true, zIndex:10000,
+      title:"Clique para usar este vértice no novo polígono",
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:"#facc15",fillOpacity:1,strokeColor:"#1d4ed8",strokeWeight:3}
+    });
+    hoverVertexMarker.addListener("click",()=>{
+      if(!drawing || !$("parent").value) return;
+      const chosen=hoverVertexTarget;
+      if(chosen) addPoint(new google.maps.LatLng(chosen.lat,chosen.lng));
+      hideHoveredVertex();
+    });
+  } else {
+    hoverVertexMarker.setPosition(hoverVertexTarget);
+    hoverVertexMarker.setMap(map);
+  }
+}
+function hideHoveredVertex(){
+  if(hoverVertexMarker) hoverVertexMarker.setMap(null);
+  hoverVertexTarget=null;
+}
+function findNearestExistingBlockVertex(ll,territoryId){
+  // During manual quadra drawing:
+  // - vertices of the selected territory's quadras are selectable;
+  // - vertices of every territory boundary are selectable;
+  // - vertices of quadras belonging to other territories are excluded.
+  const zoom=map.getZoom()||17;
+  const tolerance=Math.max(2,Math.min(30,28*156543.03392*Math.cos(ll.lat()*Math.PI/180)/Math.pow(2,zoom)));
+  let best=null,bestDistance=Infinity;
+  const consider=path=>{
+    for(const p of (path||[])){
+      const d=haversineMeters(ll.lat(),ll.lng(),p.lat,p.lng);
+      if(d<bestDistance){bestDistance=d;best={lat:p.lat,lng:p.lng};}
+    }
+  };
+  for(const territory of data.territories){
+    // Territory perimeter vertices are valid regardless of which territory is being edited.
+    consider(territory.paths);
+    // Quadra vertices are valid only inside the territory receiving the new quadra.
+    if(territory.id===territoryId){
+      for(const block of territory.blocks)consider(block.paths);
+    }
+  }
+  return bestDistance<=tolerance?best:null;
+}
+function addPoint(ll){
+  const parentId=$("parent").value;
+  const snapped=snapToExistingBlockVertex(ll,parentId);
+  const point=snapped||{lat:ll.lat(),lng:ll.lng()};
+  points.push({lat:point.lat,lng:point.lng});
+  const marker=new google.maps.Marker({position:point,map,title:snapped?"Ponto encaixado em vértice existente":"Ponto "+points.length,label:String(points.length),
+    icon:snapped?{path:google.maps.SymbolPath.CIRCLE,scale:5,fillColor:"#16a34a",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}:undefined});
+  previewMarkers.push(marker);refreshPreview();
+  $("undo").disabled=points.length===0;
+  if(snapped)setStatus("Vértice existente selecionado. São aceitos os vértices das quadras do território atual e os contornos de todos os territórios; quadras de outros territórios ficam excluídas.");
+}
+function snapToExistingBlockVertex(ll,territoryId){
+  return findNearestExistingBlockVertex(ll,territoryId);
+}
+function haversineMeters(lat1,lon1,lat2,lon2){
+  const R=6371000,toRad=x=>x*Math.PI/180;
+  const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function refreshPreview(){
+  if(previewLine)previewLine.setMap(null);
+  if(points.length>1)previewLine=new google.maps.Polyline({map,path:points,strokeColor:$("color").value,strokeWeight:3,strokeOpacity:.9});
+}
+$("undo").onclick=()=>{if(!points.length)return;points.pop();previewMarkers.pop()?.setMap(null);refreshPreview();$("undo").disabled=!points.length};
+$("cancel").onclick=()=>{clearDrawing();setStatus("Desenho cancelado.")};
+document.addEventListener("keydown",event=>{
+  if(!drawing)return;
+  if(event.key==="Enter"){
+    event.preventDefault();
+    event.stopPropagation();
+    $("finishDraw").click();
+  }else if(event.key==="Escape"){
+    event.preventDefault();
+    event.stopPropagation();
+    $("cancel").click();
+  }
+});
+function clearDrawing(){
+  drawing=false;hideHoveredVertex();points=[];previewMarkers.forEach(m=>m.setMap(null));previewMarkers=[];
+  if(previewLine)previewLine.setMap(null);previewLine=null;
+  $("startDraw").disabled=false;$("finishDraw").disabled=true;$("undo").disabled=true;$("cancel").disabled=true;
+  $("drawingShortcuts").style.display="none";
+}
+$("finishDraw").onclick=()=>{
+  if(points.length<3){alert("Um polígono precisa de pelo menos três pontos.");return}
+  const mode=$("mode").value,name=$("name").value.trim();
+  if(mode==="territory"){
+    const t={id:crypto.randomUUID(),name,color:$("color").value,paths:[...points],blocks:[]};data.territories.push(t);
+  }else{
+    const t=data.territories.find(x=>x.id===$("parent").value);
+    if(!t){alert("Território não encontrado.");return}
+    t.blocks.push({id:crypto.randomUUID(),name,color:t.color,paths:[...points],autoDetected:false});
+  }
+  save();clearDrawing();renderAll();renderList();updateParentOptions();
+  $("name").value="";setStatus("Polígono salvo neste navegador.");
+};
+function polygonOptions(item,territory,isBlock){
+  return {map,paths:item.paths,strokeColor:territory.color,strokeOpacity:1,strokeWeight:isBlock?1:3,
+    fillColor:territory.color,fillOpacity:isBlock?.10:.16,clickable:true,editable:false,zIndex:isBlock?3:1};
+}
+function openBlockNameEditor(block,marker){
+  closeBlockNameEditor(false);
+  const overlay=new google.maps.OverlayView();
+  let input=null,committing=false;
+  overlay.onAdd=function(){
+    input=document.createElement("input");
+    input.type="text";
+    input.value=block.name;
+    input.className="map-inline-name-editor";
+    input.setAttribute("aria-label","Editar número da quadra");
+    input.style.cssText="position:absolute;transform:translate(-50%,-50%);width:90px;max-width:150px;padding:5px 7px;border:2px solid #1677d2;border-radius:6px;background:rgba(255,255,255,.97);box-shadow:0 2px 8px rgba(0,0,0,.25);font:700 14px Arial,sans-serif;text-align:center;color:#172033;outline:none;z-index:10000;";
+    input.addEventListener("mousedown",e=>e.stopPropagation());
+    input.addEventListener("click",e=>e.stopPropagation());
+    input.addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();commit();}
+      if(e.key==="Escape"){e.preventDefault();closeBlockNameEditor(false);}
+    });
+    input.addEventListener("blur",()=>{if(!committing)commit();});
+    overlay.getPanes().floatPane.appendChild(input);
+    activeBlockNameEditor={overlay,input,block};
+    requestAnimationFrame(()=>{input.focus();input.select();});
+  };
+  overlay.draw=function(){
+    if(!input)return;
+    const projection=overlay.getProjection();
+    const position=projection.fromLatLngToDivPixel(marker.getPosition());
+    if(position){input.style.left=position.x+"px";input.style.top=position.y+"px";}
+  };
+  overlay.onRemove=function(){
+    if(input&&input.parentNode)input.parentNode.removeChild(input);
+    input=null;
+  };
+  function commit(){
+    if(committing||!input)return;
+    committing=true;
+    const value=input.value.trim();
+    if(value)block.name=value;
+    save();
+    activeBlockNameEditor=null;
+    overlay.setMap(null);
+    renderAll();
+    renderList();
+  }
+  overlay.setMap(map);
+}
+function closeBlockNameEditor(saveChanges){
+  if(!activeBlockNameEditor)return;
+  const current=activeBlockNameEditor;
+  if(saveChanges){
+    const value=current.input.value.trim();
+    if(value)current.block.name=value;
+    save();
+  }
+  activeBlockNameEditor=null;
+  current.overlay.setMap(null);
+  if(saveChanges){renderAll();renderList();}
+}
+function renderAll(){
+  shapes.forEach(s=>s.setMap(null));
+  shapes=[];blockPolygonById=new Map();territoryPolygonById=new Map();territoryLabelMarkers=[];quadraLabelMarkers=[];
+  data.territories.forEach(t=>{
+    const poly=new google.maps.Polygon(polygonOptions(t,t,false));
+    shapes.push(poly);territoryPolygonById.set(t.id,poly);
+    const center=polygonLabelPosition(t.paths);
+    const label=new google.maps.Marker({map,position:center,clickable:false,
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:0},
+      label:territoryLabelStyle(t)});
+    territoryLabelMarkers.push({marker:label,territory:t});shapes.push(label);
+    poly.addListener("mousemove",event=>{
+      if(drawing && $("mode").value==="block")updateHoveredVertex(event.latLng);
+    });
+    poly.addListener("click",event=>{
+      if(drawing && $("mode").value==="block" && $("parent").value===t.id){addPoint(event.latLng);return;}
+      selectedTerritoryId=t.id;selectedBlockId=null;
+      activateTerritoryGeometry(t);hideMapContextMenu();
+    });
+    poly.addListener("rightclick",event=>{
+      if(drawing)return;
+      selectedTerritoryId=t.id;selectedBlockId=null;
+      contextTarget={type:"territory",territoryId:t.id,latLng:event.latLng};
+      showMapContextMenu(event.domEvent?.clientX||120,event.domEvent?.clientY||120,"territory");
+    });
+    t.blocks.forEach(b=>{
+      const bp=new google.maps.Polygon(polygonOptions(b,t,true));
+      shapes.push(bp);blockPolygonById.set(b.id,bp);
+      bp.addListener("mousemove",event=>{
+        if(drawing && $("mode").value==="block")updateHoveredVertex(event.latLng);
+      });
+      bp.addListener("click",event=>{
+        if(drawing && $("mode").value==="block" && $("parent").value===t.id){addPoint(event.latLng);return;}
+        selectedTerritoryId=t.id;selectedBlockId=b.id;
+        activateBlockGeometry(t,b);hideMapContextMenu();
+      });
+      bp.addListener("rightclick",event=>{
+        if(drawing)return;
+        selectedTerritoryId=t.id;selectedBlockId=b.id;
+        contextTarget={type:"block",territoryId:t.id,blockId:b.id,latLng:event.latLng};
+        showMapContextMenu(event.domEvent?.clientX||120,event.domEvent?.clientY||120,"block");
+      });
+      const c=polygonLabelPosition(b.paths);
+      const bl=new google.maps.Marker({map,position:c,clickable:true,cursor:"text",zIndex:1000,
+        icon:{path:google.maps.SymbolPath.CIRCLE,scale:14,fillColor:"#ffffff",fillOpacity:0,strokeColor:"#ffffff",strokeOpacity:0,strokeWeight:0},
+        label:quadraLabelStyle(b)});
+      quadraLabelMarkers.push({marker:bl,block:b});
+      // O número da quadra não abre mais o editor com clique esquerdo.
+      // A alteração fica disponível pelo menu do botão direito.
+      shapes.push(bl);
+    });
+  });
+}
+function persistBlockPath(t,b,path){
+  b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+  save();
+}
+function persistTerritoryPath(t,path){
+  t.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+  save();
+}
+function captureGeometrySnapshot(){return JSON.stringify(data);}
+function beginGeometryGesture(){
+  if(restoringGeometry)return;
+  if(!geometryGestureSnapshot)geometryGestureSnapshot=captureGeometrySnapshot();
+  geometryGestureDirty=true;
+}
+function finishGeometryGesture(){
+  if(!geometryGestureSnapshot)return;
+  const after=captureGeometrySnapshot();
+  if(geometryGestureDirty&&after!==geometryGestureSnapshot){
+    geometryUndoStack.push(geometryGestureSnapshot);
+    if(geometryUndoStack.length>100)geometryUndoStack.shift();
+  }
+  geometryGestureSnapshot=null;geometryGestureDirty=false;
+}
+function handleGeometryUndoShortcut(event){
+  if(!(event.ctrlKey||event.metaKey)||String(event.key).toLowerCase()!=="z"||event.shiftKey)return;
+  const tag=(event.target&&event.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||event.target?.isContentEditable)return;
+  finishGeometryGesture();
+  if(!geometryUndoStack.length)return;
+  event.preventDefault();
+  const previous=geometryUndoStack.pop();
+  restoringGeometry=true;
+  try{
+    data=JSON.parse(previous);save();activeGeometryIds.clear();
+    renderAll();renderList();updateParentOptions();
+    setStatus("Última alteração desfeita.");
+  }finally{restoringGeometry=false;}
+}
+function nearestOtherQuadraVertex(t,sourceBlock,point){
+  // Compare in screen pixels so the snapping radius feels consistent at every zoom.
+  const zoom=map.getZoom()||17;
+  const metersPerPixel=156543.03392*Math.cos(point.lat()*Math.PI/180)/Math.pow(2,zoom);
+  const toleranceMeters=Math.max(3,Math.min(45,28*metersPerPixel));
+  let best=null,bestDistance=Infinity;
+  for(const territory of data.territories){
+    for(const other of territory.blocks||[]){
+      if(other.id===sourceBlock.id)continue;
+      const polygon=blockPolygonById.get(other.id);
+      const coords=polygon
+        ? polygon.getPath().getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}))
+        : (other.paths||[]);
+      for(const p of coords){
+        const d=haversineMeters(point.lat(),point.lng(),p.lat,p.lng);
+        if(d<bestDistance){bestDistance=d;best={lat:p.lat,lng:p.lng,blockName:other.name,territoryId:territory.id};}
+      }
+    }
+  }
+  return bestDistance<=toleranceMeters?best:null;
+}
+function attachBlockLiveEditing(t,b,polygon){
+  const path=polygon.getPath();
+  polygon.addListener("mousedown",beginGeometryGesture);
+  polygon.addListener("mouseup",finishGeometryGesture);
+  path.addListener("set_at",(index,previous)=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();
+    let current=path.getAt(index);
+    const snap=nearestOtherQuadraVertex(t,b,current);
+    let snappedToVertex=false;
+    if(snap&&!sameCoordinate({lat:current.lat(),lng:current.lng()},snap)){
+      const snapped=new google.maps.LatLng(snap.lat,snap.lng);
+      topologySyncing=true;
+      path.setAt(index,snapped);
+      topologySyncing=false;
+      current=snapped;
+      snappedToVertex=true;
+    }
+    if(b.autoDetected)syncSharedAutoVertex(t,b,previous,current);
+    syncTerritorySharedVertex(t,previous,current);
+    b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();
+    geometryGestureDirty=true;
+    setStatus(snappedToVertex
+      ? `Vértice encaixado na quadra ${snap.blockName}. Ctrl+Z desfaz a última alteração.`
+      : `Contorno da quadra ${b.name} atualizado. Ctrl+Z desfaz a última alteração.`);
+  });
+  path.addListener("insert_at",index=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();
+    if(b.autoDetected)insertSharedVertexInNeighbors(t,b,index);
+    b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();geometryGestureDirty=true;
+    setStatus(`Ponto inserido na quadra ${b.name}. Ctrl+Z desfaz a última alteração.`);
+  });
+  path.addListener("remove_at",()=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();geometryGestureDirty=true;
+    setStatus(`Ponto removido da quadra ${b.name}. Ctrl+Z desfaz a última alteração.`);
+  });
+}
+function attachTerritoryLiveEditing(t,polygon){
+  const path=polygon.getPath();
+  polygon.addListener("mousedown",beginGeometryGesture);
+  polygon.addListener("mouseup",finishGeometryGesture);
+  path.addListener("set_at",(index,previous)=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();
+    const current=path.getAt(index);
+    syncBlocksToTerritoryVertex(t,previous,current);
+    t.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();geometryGestureDirty=true;
+    setStatus(`Limite do território "${t.name}" atualizado. Ctrl+Z desfaz a última alteração.`);
+  });
+  path.addListener("insert_at",()=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();t.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();geometryGestureDirty=true;
+    setStatus("Ponto inserido no limite do território. Ctrl+Z desfaz a última alteração.");
+  });
+  path.addListener("remove_at",()=>{
+    if(topologySyncing||restoringGeometry)return;
+    beginGeometryGesture();t.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));save();geometryGestureDirty=true;
+    setStatus("Ponto removido do limite do território. Ctrl+Z desfaz a última alteração.");
+  });
+}
+function deactivateGeometryEditing(){
+  let changed=false;
+  for(const id of activeGeometryIds){
+    if(id.startsWith("b:")){
+      const blockId=id.slice(2);
+      const polygon=blockPolygonById.get(blockId);
+      if(polygon)polygon.setEditable(false);
+      changed=true;
+    }else if(id.startsWith("t:")){
+      const territoryId=id.slice(2);
+      const polygon=territoryPolygonById.get(territoryId);
+      if(polygon)polygon.setEditable(false);
+      changed=true;
+    }
+  }
+  activeGeometryIds.clear();
+  if(changed)setStatus("Edição encerrada. Selecione outra quadra ou território para continuar.");
+}
+function activateBlockGeometry(t,b){
+  const polygon=blockPolygonById.get(b.id);if(!polygon)return;
+  if(!activeGeometryIds.has("b:"+b.id)){
+    activeGeometryIds.add("b:"+b.id);
+    polygon.setEditable(true);polygon.setDraggable(false);
+    attachBlockLiveEditing(t,b,polygon);
+    setStatus(`Quadra ${b.name} em edição. Arraste, insira ou remova pontos; cada alteração é salva automaticamente.`);
+  }
+}
+function activateTerritoryGeometry(t){
+  const polygon=territoryPolygonById.get(t.id);if(!polygon)return;
+  if(!activeGeometryIds.has("t:"+t.id)){
+    activeGeometryIds.add("t:"+t.id);
+    polygon.setEditable(true);polygon.setDraggable(false);
+    attachTerritoryLiveEditing(t,polygon);
+    setStatus(`Limite de "${t.name}" em edição. Arraste, insira ou remova pontos; cada alteração é salva automaticamente.`);
+  }
+}
+function syncTerritorySharedVertex(t,previous,current){
+  const old={lat:previous.lat(),lng:previous.lng()},next={lat:current.lat(),lng:current.lng()};
+  const territory=territoryPolygonById.get(t.id);if(!territory)return;
+  const path=territory.getPath();topologySyncing=true;
+  for(let i=0;i<path.getLength();i++){
+    const p=path.getAt(i);
+    if(sameCoordinate({lat:p.lat(),lng:p.lng()},old))path.setAt(i,new google.maps.LatLng(next.lat,next.lng));
+  }
+  t.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+  topologySyncing=false;save();
+}
+function syncBlocksToTerritoryVertex(t,previous,current){
+  const old={lat:previous.lat(),lng:previous.lng()},next={lat:current.lat(),lng:current.lng()};
+  topologySyncing=true;
+  for(const b of t.blocks){
+    const polygon=blockPolygonById.get(b.id);if(!polygon)continue;
+    const path=polygon.getPath();
+    for(let i=0;i<path.getLength();i++){
+      const p=path.getAt(i);
+      if(sameCoordinate({lat:p.lat(),lng:p.lng()},old))path.setAt(i,new google.maps.LatLng(next.lat,next.lng));
+    }
+    b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+  }
+  topologySyncing=false;save();
+}
+
+function territoryLabelBaseFontSize(){
+  // Shared zoom scale: all territories start from the same size at each zoom.
+  const zoom=map?map.getZoom()||14:14;
+  return Math.max(9,Math.min(22,Math.round(14+(zoom-14)*1.15)));
+}
+function territoryLabelFontSize(territory){
+  const path=territory.paths;
+  if(!path||path.length<3)return 6;
+  const zoom=map?map.getZoom()||14:14;
+  const world=256*Math.pow(2,zoom);
+  const mercY=lat=>{
+    const s=Math.sin(Math.max(-85.0511,Math.min(85.0511,lat))*Math.PI/180);
+    return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world;
+  };
+  const xs=path.map(p=>(p.lng+180)/360*world);
+  const ys=path.map(p=>mercY(p.lat));
+  const width=Math.max(...xs)-Math.min(...xs);
+  const height=Math.max(...ys)-Math.min(...ys);
+  const chars=Math.max(1,String(territory.name||"").length);
+  const availableWidth=Math.max(1,width*.76-12);
+  const availableHeight=Math.max(1,height*.52-6);
+  const fitWidth=availableWidth/(chars*.64);
+  const fitHeight=availableHeight/1.25;
+  // Every territory keeps its label. Smaller territories get a smaller
+  // version of the same zoom-scaled font instead of having the label hidden.
+  return Math.max(2,Math.min(territoryLabelBaseFontSize(),fitWidth,fitHeight));
+}
+function territoryLabelStyle(territory){
+  const size=territoryLabelFontSize(territory);
+  return {text:territory.name,className:"territory-name-label",color:territory.color,fontSize:size.toFixed(1)+"px",fontWeight:"800"};
+}
+function quadraLabelStyle(block){
+  const zoom=map?map.getZoom()||1:1;
+  if(zoom<16)return null;
+  const size=Math.max(10,Math.min(17,10+(zoom-16)*1.8));
+  return {text:String(block.name),color:"#172033",fontSize:size.toFixed(1)+"px",fontWeight:"700"};
+}
+function updateTerritoryLabelSizes(){
+  territoryLabelMarkers.forEach(({marker,territory})=>{
+    marker.setLabel(territoryLabelStyle(territory));
+  });
+  quadraLabelMarkers.forEach(({marker,block})=>{
+    marker.setLabel(quadraLabelStyle(block));
+  });
+}
+function polygonLabelPosition(path){
+  // Use the polygon's geometric center of mass so labels are centered by area,
+  // rather than averaging vertices (which biases irregular polygons).
+  if(typeof turf!=="undefined" && path.length>=3){
+    try{
+      const ring=path.map(p=>[p.lng,p.lat]);
+      if(ring[0][0]!==ring[ring.length-1][0] || ring[0][1]!==ring[ring.length-1][1])ring.push([...ring[0]]);
+      const feature=turf.polygon([ring]);
+      const point=turf.centerOfMass(feature);
+      const [lng,lat]=point.geometry.coordinates;
+      return {lat,lng};
+    }catch(err){console.warn("Não foi possível calcular o ponto interno do rótulo:",err);}
+  }
+  return polygonCenter(path);
+}
+function polygonCenter(path){
+  const lat=path.reduce((a,p)=>a+p.lat,0)/path.length,lng=path.reduce((a,p)=>a+p.lng,0)/path.length;
+  return {lat,lng};
+}
+function showInfo(title,kind,color,detail){
+  new google.maps.InfoWindow({content:`<div style="font:14px Arial;min-width:150px"><b>${escapeHtml(title)}</b><div style="color:#64748b;margin-top:4px">${kind}</div><div style="margin-top:5px">${detail}</div><div style="margin-top:7px;color:${color}">● ${color}</div></div>`})
+    .setPosition(map.getCenter()), window._lastInfo?.close();
+  const iw=new google.maps.InfoWindow({content:`<div style="font:14px Arial"><b>${escapeHtml(title)}</b><br><small>${kind}</small><br>${detail}</div>`});
+  window._lastInfo=iw;iw.setPosition(map.getCenter());iw.open({map});
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showDetectionLoading(message){
+  const overlay=$("loadingOverlay");
+  if(!overlay)return;
+  $("loadingMessage").textContent=message||"Consultando as ruas do mapa. Isso pode levar alguns instantes…";
+  overlay.style.display="flex";
+  overlay.setAttribute("aria-hidden","false");
+}
+function updateDetectionLoading(message){
+  if($("loadingMessage"))$("loadingMessage").textContent=message;
+}
+function hideDetectionLoading(){
+  const overlay=$("loadingOverlay");
+  if(!overlay)return;
+  overlay.style.display="none";
+  overlay.setAttribute("aria-hidden","true");
+}
+function startCurrentLocation(){
+  if(!navigator.geolocation){
+    alert("Este navegador não oferece suporte à localização.");
+    return;
+  }
+  if(!window.isSecureContext && location.hostname!=="localhost"){
+    alert("Para acessar a localização, abra o aplicativo em uma conexão segura (HTTPS) ou em localhost.");
+    return;
+  }
+  setStatus("Solicitando permissão para acessar sua localização…");
+  navigator.geolocation.getCurrentPosition(position=>{
+    const point={lat:position.coords.latitude,lng:position.coords.longitude};
+    updateCurrentLocationMarker(point,position.coords.accuracy);
+    map.panTo(point);
+    map.setZoom(Math.max(map.getZoom()||16,17));
+    if(userLocationWatchId===null){
+      userLocationWatchId=navigator.geolocation.watchPosition(pos=>{
+        updateCurrentLocationMarker(
+          {lat:pos.coords.latitude,lng:pos.coords.longitude},
+          pos.coords.accuracy
+        );
+      },err=>{
+        console.warn("Atualização da localização interrompida:",err);
+      },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+    }
+    setStatus("Sua localização está sendo exibida no mapa.");
+  },err=>{
+    const messages={
+      1:"Permissão de localização negada. Para ativar, permita o acesso à localização nas configurações do navegador.",
+      2:"Não foi possível determinar sua localização. Verifique o GPS ou a conexão do dispositivo.",
+      3:"A solicitação de localização expirou. Tente novamente."
+    };
+    setStatus("Não foi possível obter a localização.");
+    alert(messages[err.code]||"Não foi possível acessar sua localização.");
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+}
+function updateCurrentLocationMarker(point,accuracy){
+  const position=new google.maps.LatLng(point.lat,point.lng);
+  if(!userLocationMarker){
+    userLocationMarker=new google.maps.Marker({
+      map,position,title:"Sua localização atual",zIndex:1000,
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1a73e8",fillOpacity:1,strokeColor:"#fff",strokeWeight:3}
+    });
+  }else userLocationMarker.setPosition(position);
+  if(!userLocationCircle){
+    userLocationCircle=new google.maps.Circle({
+      map,center:position,radius:accuracy||20,strokeColor:"#1a73e8",
+      strokeOpacity:.35,strokeWeight:1,fillColor:"#1a73e8",fillOpacity:.10,
+      clickable:false,zIndex:999
+    });
+  }else{
+    userLocationCircle.setCenter(position);
+    userLocationCircle.setRadius(accuracy||20);
+  }
+}
+function renderList(){
+  const box=$("territories");box.innerHTML="";
+  if(!data.territories.length){box.innerHTML='<div class="empty">Nenhum território cadastrado.</div>';return}
+  [...data.territories].sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"pt-BR",{sensitivity:"base",numeric:true})).forEach(t=>{
+    const el=document.createElement("details");el.className="territory";
+    const head=document.createElement("summary");
+    const nameButton=document.createElement("button");
+    nameButton.type="button";nameButton.className="territory-name";
+    nameButton.innerHTML=`<span class="swatch" style="background:${t.color}"></span><span class="meta"><b>${escapeHtml(t.name)}</b><small>${t.blocks.length} quadras</small></span>`;
+    const expandButton=document.createElement("button");
+    expandButton.type="button";expandButton.className="territory-expand";
+    expandButton.textContent="⌄";expandButton.title="Expandir opções";
+    head.append(nameButton,expandButton);
+    head.addEventListener("click",event=>event.preventDefault());
+    nameButton.addEventListener("click",()=>{
+      selectedTerritoryId=t.id;selectedBlockId=null;fitTerritory(t);
+      if(lastSidebarTerritoryClickId===t.id)el.open=!el.open;
+      lastSidebarTerritoryClickId=t.id;
+    });
+    expandButton.addEventListener("click",()=>{
+      selectedTerritoryId=t.id;selectedBlockId=null;el.open=!el.open;lastSidebarTerritoryClickId=t.id;
+    });
+    el.appendChild(head);
+
+    const actions=document.createElement("div");actions.className="territory-actions";
+    const colorLabel=document.createElement("label");colorLabel.textContent="Cor";
+    const colorPicker=document.createElement("input");colorPicker.type="color";colorPicker.value=t.color||"#2878d0";
+    colorPicker.title="Cor do território";colorPicker.oninput=()=>{t.color=colorPicker.value;head.querySelector(".swatch").style.background=t.color;save();renderAll();};
+    colorLabel.appendChild(colorPicker);
+    const view=document.createElement("button");view.className="secondary";view.textContent="Ver";view.onclick=()=>{selectedTerritoryId=t.id;fitTerritory(t);};
+    const rename=document.createElement("button");rename.className="secondary";rename.textContent="Renomear";
+    rename.onclick=()=>{const value=prompt("Nome do território:",t.name);if(value!==null&&value.trim()){t.name=value.trim();save();renderAll();renderList();updateParentOptions();}};
+    const detect=document.createElement("button");detect.className="secondary";detect.textContent="Detectar quadras";
+    detect.onclick=async()=>{if(detect.disabled)return;detect.disabled=true;detect.textContent="Detectando…";showDetectionLoading(`Identificando quadras de "${t.name}"…`);await new Promise(resolve=>requestAnimationFrame(()=>resolve()));try{await detectBlocksForTerritory(t)}catch(err){console.error(err);alert("Não foi possível detectar as quadras: "+(err?.message||String(err)))}finally{hideDetectionLoading();detect.disabled=false;detect.textContent="Detectar quadras"}};
+    const add=document.createElement("button");add.className="primary";add.textContent="+ Quadra";add.onclick=()=>{selectedTerritoryId=t.id;beginAddBlock(t)};
+    const del=document.createElement("button");del.className="danger";del.textContent="Excluir";del.onclick=()=>{if(confirm(`Excluir o território "${t.name}" e suas ${t.blocks.length} quadras?`)){data.territories=data.territories.filter(x=>x.id!==t.id);if(selectedTerritoryId===t.id)selectedTerritoryId=null;save();renderAll();renderList();updateParentOptions()}};
+    actions.append(colorLabel,view,rename,detect,add,del);el.appendChild(actions);
+    box.appendChild(el);
+  });
+}
+function fitTerritory(t){
+  const bounds=new google.maps.LatLngBounds();t.paths.forEach(p=>bounds.extend(p));map.fitBounds(bounds);
+}
+function fitBlock(b){
+  const bounds=new google.maps.LatLngBounds();b.paths.forEach(p=>bounds.extend(p));map.fitBounds(bounds);
+}
+function beginAddBlock(t){
+  const name=prompt(`Número da nova quadra em "${t.name}":`,String(t.blocks.length+1).padStart(2,"0"));
+  if(name===null||!name.trim())return;
+  $("mode").value="block";updateParentOptions();$("parent").value=t.id;$("name").value=name.trim();
+  fitTerritory(t);
+  $("startDraw").click();
+  setStatus(`Desenhando a quadra ${name.trim()}: passe o mouse sobre vértices do contorno de qualquer território ou das quadras de "${t.name}" para selecioná-los. Quadras de outros territórios não serão selecionáveis. Clique em pontos livres para criar novos vértices.`);
+}
+function toggleBlockGeometry(t,b){
+  const polygon=blockPolygonById.get(b.id);
+  if(!polygon)return;
+  if(!editingBlockIds.has(b.id)){
+    editingBlockIds.add(b.id);polygon.setEditable(true);polygon.setDraggable(false);
+    const path=polygon.getPath();
+    path.addListener("set_at",(index,previous)=>{
+      if(topologySyncing)return;
+      const current=path.getAt(index);
+      if(b.autoDetected)syncSharedAutoVertex(t,b,previous,current);
+    });
+    path.addListener("insert_at",(index)=>{
+      if(topologySyncing)return;
+      const current=path.getAt(index);
+      if(b.autoDetected){
+        // If a vertex is inserted into a shared edge, insert the same coordinate
+        // into every adjacent automatically detected polygon sharing that edge.
+        insertSharedVertexInNeighbors(t,b,index);
+      }else{
+        // Manual polygons remain independent, but can snap to existing vertices.
+        const snap=snapToExistingBlockVertex(current,t.id);
+        if(snap){
+          topologySyncing=true;path.setAt(index,new google.maps.LatLng(snap.lat,snap.lng));topologySyncing=false;
+        }
+      }
+    });
+    renderList();
+    setStatus(b.autoDetected
+      ? `Ajustando quadra ${b.name}. Ao mover um vértice compartilhado, a divisa das quadras automáticas vizinhas também será atualizada.`
+      : `Ajustando quadra ${b.name}. Esta quadra foi desenhada manualmente e seu contorno será editado de forma independente.`);
+  }else{
+    const path=polygon.getPath();
+    b.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+    polygon.setEditable(false);polygon.setDraggable(false);
+    editingBlockIds.delete(b.id);save();renderAll();renderList();
+    setStatus(`Contorno da quadra ${b.name} salvo.`);
+  }
+}
+function coordinateClose(a,b){
+  return Math.abs(a.lat-b.lat)<2e-7 && Math.abs(a.lng-b.lng)<2e-7;
+}
+function insertSharedVertexInNeighbors(t,sourceBlock,insertedIndex){
+  const sourcePath=blockPolygonById.get(sourceBlock.id)?.getPath();
+  if(!sourcePath||sourcePath.getLength()<4)return;
+  const newPoint=sourcePath.getAt(insertedIndex);
+  const before=sourcePath.getAt((insertedIndex-1+sourcePath.getLength())%sourcePath.getLength());
+  const after=sourcePath.getAt((insertedIndex+1)%sourcePath.getLength());
+  const A={lat:before.lat(),lng:before.lng()}, B={lat:after.lat(),lng:after.lng()};
+  const N={lat:newPoint.lat(),lng:newPoint.lng()};
+  topologySyncing=true;
+  for(const other of t.blocks){
+    if(other.id===sourceBlock.id || !other.autoDetected)continue;
+    const neighbor=blockPolygonById.get(other.id);
+    if(!neighbor)continue;
+    const path=neighbor.getPath(),len=path.getLength();
+    for(let i=0;i<len;i++){
+      const p=path.getAt(i),q=path.getAt((i+1)%len);
+      const P={lat:p.lat(),lng:p.lng()},Q={lat:q.lat(),lng:q.lng()};
+      // The neighboring polygon must share the same edge, in either direction.
+      if((coordinateClose(P,A)&&coordinateClose(Q,B)) ||
+         (coordinateClose(P,B)&&coordinateClose(Q,A))){
+        const insertAt=(i+1)%len;
+        path.insertAt(insertAt,new google.maps.LatLng(N.lat,N.lng));
+        if(other.paths){
+          other.paths=path.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+        }
+        break;
+      }
+    }
+  }
+  topologySyncing=false;
+}
+function sameCoordinate(a,b){
+  return Math.abs(a.lat-b.lat)<1e-7 && Math.abs(a.lng-b.lng)<1e-7;
+}
+function syncSharedAutoVertex(t,sourceBlock,previous,current){
+  const oldPoint={lat:previous.lat(),lng:previous.lng()};
+  const newPoint={lat:current.lat(),lng:current.lng()};
+  topologySyncing=true;
+  for(const other of t.blocks){
+    if(other.id===sourceBlock.id || !other.autoDetected)continue;
+    const polygon=blockPolygonById.get(other.id);
+    if(!polygon)continue;
+    const path=polygon.getPath();
+    for(let i=0;i<path.getLength();i++){
+      const ll=path.getAt(i);
+      if(sameCoordinate({lat:ll.lat(),lng:ll.lng()},oldPoint)){
+        path.setAt(i,new google.maps.LatLng(newPoint.lat,newPoint.lng));
+        other.paths=path.getArray().map(point=>({lat:point.lat(),lng:point.lng()}));
+      }
+    }
+  }
+  // Keep the source block's in-memory coordinates current as well.
+  const sourcePath=blockPolygonById.get(sourceBlock.id)?.getPath();
+  if(sourcePath){
+    sourceBlock.paths=sourcePath.getArray().map(ll=>({lat:ll.lat(),lng:ll.lng()}));
+  }
+  topologySyncing=false;
+}
+function ringArea(r){let a=0;for(let i=0;i<r.length-1;i++)a+=r[i].lng*r[i+1].lat-r[i+1].lng*r[i].lat;return a/2;}
+function insideRing(pt,r){
+  let inside=false;
+  for(let i=0,j=r.length-1;i<r.length;j=i++){
+    const a=r[i],b=r[j];
+    if(((a.lat>pt.lat)!==(b.lat>pt.lat))&&(pt.lng<(b.lng-a.lng)*(pt.lat-a.lat)/(b.lat-a.lat+1e-20)+a.lng))inside=!inside;
+  }
+  return inside;
+}
+function graphFaces(osm){
+  const nodes=new Map(), ways=[];
+  for(const e of osm.elements||[]){if(e.type==="node")nodes.set(e.id,{lat:e.lat,lng:e.lon});if(e.type==="way"&&e.nodes?.length>1)ways.push(e.nodes);}
+  const adj=new Map(),seenEdges=new Set();
+  for(const w of ways)for(let i=0;i<w.length-1;i++){
+    const a=w[i],b=w[i+1],k=a<b?`${a}:${b}`:`${b}:${a}`;
+    if(a===b||!nodes.has(a)||!nodes.has(b)||seenEdges.has(k))continue;
+    seenEdges.add(k);if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);adj.get(a).push(b);adj.get(b).push(a);
+  }
+  for(const [id,ns] of adj){const p=nodes.get(id);ns.sort((x,y)=>{const a=nodes.get(x),b=nodes.get(y);return Math.atan2(a.lat-p.lat,a.lng-p.lng)-Math.atan2(b.lat-p.lat,b.lng-p.lng);});}
+  const visited=new Set(),faces=[];
+  for(const [a,ns] of adj)for(const b of ns){
+    if(visited.has(`${a}>${b}`))continue;
+    let u=a,v=b,ring=[],closed=false,guard=0;
+    while(guard++<20000){
+      const k=`${u}>${v}`;if(visited.has(k)){closed=u===a&&v===b;break;}
+      visited.add(k);ring.push(nodes.get(u));
+      const around=adj.get(v)||[],idx=around.indexOf(u);if(idx<0||!around.length)break;
+      const w=around[(idx-1+around.length)%around.length];u=v;v=w;
+      if(u===a&&v===b){closed=true;break;}
+    }
+    if(closed&&ring.length>=3){ring.push(ring[0]);if(ringArea(ring)>1e-10)faces.push(ring);}
+  }
+  return faces;
+}
+async function fetchRoadNetwork(bounds){
+  const sw=bounds.getSouthWest(),ne=bounds.getNorthEast();
+  const bbox=[sw.lat(),sw.lng(),ne.lat(),ne.lng()].join(",");
+  const q=`[out:json][timeout:45];(way["highway"]["highway"!~"footway|path|steps|cycleway|pedestrian|track|construction|proposed"](${bbox}););out body;>;out skel qt;`;
+  const endpoints=[
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.nchc.org.tw/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
+  const failures=[];
+  for(const endpoint of endpoints){
+    // First try POST, which avoids URL-length limits for larger territories.
+    try{
+      const response=await fetch(endpoint,{
+        method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","Accept":"application/json"},
+        body:"data="+encodeURIComponent(q)
+      });
+      const body=await response.text();
+      if(!response.ok)throw new Error(`HTTP ${response.status}: ${body.slice(0,140).replace(/\s+/g," ")}`);
+      let parsed;
+      try{parsed=JSON.parse(body);}catch{
+        const kind=/^\s*</.test(body)?"O servidor devolveu XML/HTML em vez de JSON.":"Resposta não reconhecida.";
+        throw new Error(`${kind} ${body.slice(0,140).replace(/\s+/g," ")}`);
+      }
+      if(!parsed||!Array.isArray(parsed.elements))throw new Error("JSON recebido, mas sem a lista de elementos do mapa.");
+      return parsed;
+    }catch(postError){
+      failures.push(`${new URL(endpoint).hostname} (POST): ${postError.message}`);
+    }
+
+    // A few Overpass mirrors accept GET more reliably during POST throttling.
+    try{
+      const response=await fetch(endpoint+"?data="+encodeURIComponent(q),{
+        method:"GET",headers:{"Accept":"application/json"}
+      });
+      const body=await response.text();
+      if(!response.ok)throw new Error(`HTTP ${response.status}: ${body.slice(0,140).replace(/\s+/g," ")}`);
+      let parsed;
+      try{parsed=JSON.parse(body);}catch{
+        throw new Error(`Resposta não JSON: ${body.slice(0,140).replace(/\s+/g," ")}`);
+      }
+      if(!parsed||!Array.isArray(parsed.elements))throw new Error("JSON sem elementos do mapa.");
+      return parsed;
+    }catch(getError){
+      failures.push(`${new URL(endpoint).hostname} (GET): ${getError.message}`);
+    }
+  }
+  throw new Error(
+    "Todos os servidores públicos de ruas estão indisponíveis ou limitaram a consulta. " +
+    "Aguarde alguns minutos e tente novamente. Nenhuma quadra existente foi alterada. " +
+    "Detalhes: "+failures.join(" | ")
+  );
+}
+
+async function detectBlocksForTerritory(t){
+  if(typeof turf==="undefined"){alert("A biblioteca geográfica não carregou. Verifique a internet e atualize a página.");return;}
+  const bounds=new google.maps.LatLngBounds();t.paths.forEach(p=>bounds.extend(p));
+  const closed=[...t.paths.map(p=>[p.lng,p.lat]),[t.paths[0].lng,t.paths[0].lat]];
+  const area=turf.area(turf.polygon([closed]));
+  if(area>2500000){alert("Território muito grande. Divida-o em áreas menores antes de detectar quadras.");return;}
+  setStatus(`Consultando as ruas do OpenStreetMap para "${t.name}"...`);
+  try{
+    const osm=await fetchRoadNetwork(bounds),faces=graphFaces(osm),territory=turf.polygon([closed]),found=[];
+    for(const ring of faces){
+      const center={lat:ring.slice(0,-1).reduce((a,p)=>a+p.lat,0)/(ring.length-1),lng:ring.slice(0,-1).reduce((a,p)=>a+p.lng,0)/(ring.length-1)};
+      if(!insideRing(center,t.paths))continue;
+      let face;try{face=turf.polygon([ring.map(p=>[p.lng,p.lat])]);}catch{continue;}
+      let clipped;try{clipped=turf.intersect(turf.featureCollection([face,territory]));}catch{continue;}
+      if(!clipped)continue;
+      const pieces=clipped.geometry.type==="Polygon"?[clipped.geometry.coordinates]:clipped.geometry.type==="MultiPolygon"?clipped.geometry.coordinates:[];
+      for(const coords of pieces){
+        const poly=turf.polygon([coords[0]]),m2=turf.area(poly);
+        if(m2<45||m2>30000)continue;
+        const c=turf.centerOfMass(poly).geometry.coordinates;
+        if(!insideRing({lng:c[0],lat:c[1]},t.paths))continue;
+        found.push({paths:coords[0].map(x=>({lat:x[1],lng:x[0]})),lat:c[1],lng:c[0]});
+      }
+    }
+    found.sort((a,b)=>b.lat-a.lat||a.lng-b.lng);
+    if(!found.length)throw Error("Nenhuma quadra fechada foi encontrada dentro do território. Verifique se as ruas estão mapeadas no OpenStreetMap.");
+    if(t.blocks.length&&!confirm(`Foram encontradas ${found.length} quadras. O território já possui ${t.blocks.length}. Deseja substituir as quadras existentes?`)){setStatus("Detecção cancelada; as quadras existentes foram mantidas.");return;}
+    t.blocks=found.map((b,i)=>({id:crypto.randomUUID(),name:String(i+1).padStart(2,"0"),color:t.color,paths:b.paths,autoDetected:true}));
+    save();renderAll();renderList();setStatus(`${found.length} quadras identificadas e numeradas de cima para baixo. Clique no número no mapa para editar.`);
+  }catch(e){
+    console.error("Falha na consulta/detecção de quadras:",e);
+    setStatus("Não foi possível detectar as quadras. Os dados existentes foram preservados.");
+    alert("Não foi possível consultar os dados de ruas.\n\n"+e.message+"\n\nIsso geralmente é uma indisponibilidade ou limite temporário dos servidores públicos do OpenStreetMap. Tente novamente em alguns minutos. As quadras existentes não foram alteradas.");
+  }
+}
+function fitAll(){
+  const bounds=new google.maps.LatLngBounds();let count=0;
+  data.territories.forEach(t=>{t.paths.forEach(p=>{bounds.extend(p);count++});t.blocks.forEach(b=>b.paths.forEach(p=>{bounds.extend(p);count++}))});
+  if(count)map.fitBounds(bounds);else{map.setCenter({lat:-22.5648,lng:-47.4017});map.setZoom(14)}
+}
+$("color").oninput=refreshPreview;
+$("export").onclick=()=>{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="territorios-congregacao.json";a.click();URL.revokeObjectURL(a.href);
+};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const parsed=JSON.parse(await f.text());if(!Array.isArray(parsed.territories))throw Error();
+    data=parsed;save();renderAll();renderList();updateParentOptions();fitAll();setStatus("Dados importados com sucesso.");
+  }catch{alert("Arquivo inválido. Selecione um JSON exportado pelo aplicativo.");}
+  e.target.value="";
+};
+window.initMap=initMap;
+</script>
+<script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDa7fA067Za2_OhkVpywRLe22kGhayeFC4&callback=initMap&v=weekly"></script>
+</body>
+</html>
